@@ -1,0 +1,36 @@
+groups:
+  - name: application-alerts
+    rules:
+      - alert: FlaskAPIDown
+        expr: up{job="flask-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Flask API is down"
+
+      - alert: HighAPIErrorRate
+        expr: |
+          sum(rate(flask_http_request_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(flask_http_request_total[5m])), 0.001)
+          > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API error rate is above 5%"
+
+      - alert: HighAPIResponseTime
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(flask_http_request_duration_seconds_bucket[5m])
+            )
+          ) > 2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 95th percentile response time exceeds 2 seconds"
